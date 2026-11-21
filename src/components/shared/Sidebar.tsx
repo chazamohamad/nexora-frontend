@@ -128,14 +128,14 @@ function Sidebar({ isMobileOpen, onClose }: SidebarProps) {
   return (
     <>
       {/* Mobile Overlay */}
-      {isMobileOpen && (
+      {/* {isMobileOpen && (
         <button
           type="button"
           aria-label="Close navigation menu"
           onClick={onClose}
           className="fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px] md:hidden"
         />
-      )}
+      )} */}
 
       {/* Sidebar Drawer */}
       <aside
