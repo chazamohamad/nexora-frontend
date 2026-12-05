@@ -1,13 +1,18 @@
+import { useEffect } from "react";
 import { Navigate, Outlet } from "react-router";
 
-import { getAuthData } from "../utils/session-storage";
+import { isAuthenticated, clearAuthData } from "../utils/session-storage";
 
 function ProtectedRoute() {
-  const authData = getAuthData();
+  const hasValidSession = isAuthenticated();
 
-  const isAuthenticated = Boolean(authData?.session?.accessToken);
+  useEffect(() => {
+    if (!hasValidSession) {
+      clearAuthData();
+    }
+  }, [hasValidSession]);
 
-  if (!isAuthenticated) {
+  if (!hasValidSession) {
     return <Navigate to="/login" replace />;
   }
 

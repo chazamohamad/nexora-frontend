@@ -51,3 +51,24 @@ export function clearAuthData(): void {
   sessionStorage.removeItem(STORAGE_KEYS.EMAIL);
   sessionStorage.removeItem(STORAGE_KEYS.SESSION);
 }
+
+// Check Authentication Status
+export function isAuthenticated(): boolean {
+  const authData = getAuthData();
+
+  const session = authData?.session;
+
+  if (!session?.accessToken) {
+    return false;
+  }
+
+  const expiresAt = session.expiresAt;
+
+  if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) {
+    return false;
+  }
+
+  const currentTime = Date.now() / 1000;
+
+  return expiresAt > currentTime;
+}
