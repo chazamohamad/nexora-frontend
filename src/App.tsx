@@ -5,6 +5,8 @@ import DashboardPage from "./pages/dashboard/DashboardPage";
 
 import AppLayout from "./components/shared/AppLayout";
 import ProtectedRoute from "./routes/ProtectedRoute";
+import WorkspacesPage from "./pages/workspaces/WorkspacesPage";
+
 
 type ComingSoonPageProps = {
   title: string;
@@ -12,23 +14,12 @@ type ComingSoonPageProps = {
 
 function ComingSoonPage({ title }: ComingSoonPageProps) {
   return (
-    <div className="px-6 py-8 lg:px-8">
-      <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
+        <div className="px-6 py-8 lg:px-8">
+        <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
 
-      <p className="mt-2 text-sm text-text-secondary">
-        This section will be developed soon.
-      </p>
-    </div>
-  );
-}
-
-function NotFound() {
-  return (
-    <div className="px-6 py-8 lg:px-8">
-      <h1 className="text-2xl font-bold text-text-primary">Page Not Found</h1>
-      <p className="mt-2 text-sm text-text-secondary">
-        The page you are looking for does not exist.
-      </p>
+        <p className="mt-2 text-sm text-text-secondary">
+          This section will be developed soon.
+        </p>
     </div>
   );
 }
@@ -47,10 +38,13 @@ function App() {
 
             <Route path="dashboard" element={<DashboardPage />} />
 
-            <Route
-              path="workspaces"
-              element={<ComingSoonPage title="Workspaces" />}
-            />
+            <Route path="workspaces" element={<WorkspacesPage />} />
+
+<Route
+  path="workspaces/:id"
+  element={<ComingSoonPage title="Workspace Details" />}
+/>
+            
 
             <Route path="tasks" element={<ComingSoonPage title="My Tasks" />} />
 
@@ -75,11 +69,11 @@ function App() {
               path="documentation"
               element={<ComingSoonPage title="Documentation" />}
             />
-
-            {/* Unknown Routes */}
-            <Route path="*" element={<NotFound />} />
           </Route>
         </Route>
+
+        {/* Unknown Routes */}
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </BrowserRouter>
   );
