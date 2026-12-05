@@ -1,12 +1,12 @@
 import type { WorkspaceMemberPreview } from "../../models/workspace.model";
 
-const AVATAR_COLORS = [
-  "#6743d2",
-  "#168f8a",
-  "#258cc5",
-  "#c16fb7",
-  "#d69a35",
-  "#0b515c",
+const AVATAR_COLOR_CLASSES = [
+  "bg-avatar-purple",
+  "bg-avatar-teal",
+  "bg-avatar-blue",
+  "bg-avatar-pink",
+  "bg-avatar-amber",
+  "bg-avatar-navy",
 ];
 
 function initials(name: string): string {
@@ -39,11 +39,12 @@ function MemberAvatars({
           key={member.id}
           title={member.name}
           style={{
-            backgroundColor: AVATAR_COLORS[index % AVATAR_COLORS.length],
             marginLeft: index === 0 ? 0 : -8,
             zIndex: shown.length - index,
           }}
-          className="relative flex h-8 w-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-white text-[11px] font-semibold leading-none text-white"
+          className={`relative flex h-8 w-8 min-w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-surface text-[11px] font-semibold leading-none text-text-inverse ${
+            AVATAR_COLOR_CLASSES[index % AVATAR_COLOR_CLASSES.length]
+          }`}
         >
           {member.avatarUrl ? (
             <img
@@ -60,7 +61,7 @@ function MemberAvatars({
       {extra > 0 && (
         <div
           style={{ marginLeft: -8 }}
-          className="relative flex h-8 w-8 min-w-8 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#e9f0ee] text-[11px] font-semibold leading-none text-[#657780]"
+          className="relative flex h-8 w-8 min-w-8 shrink-0 items-center justify-center rounded-full border-2 border-surface bg-muted-surface text-[11px] font-semibold leading-none text-text-secondary"
         >
           +{extra}
         </div>

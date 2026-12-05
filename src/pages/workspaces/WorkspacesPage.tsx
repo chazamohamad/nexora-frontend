@@ -14,8 +14,9 @@ import {
   clearActiveWorkspace,
   selectActiveWorkspaceId,
   setActiveWorkspaceId,
-} from "../../store/activeWorkspaceSlice";
-import { useAppDispatch, useAppSelector } from "../../store/hooks";
+} from "../../redux/store/activeWorkspaceSlice";
+
+import { useAppDispatch, useAppSelector } from "../../redux/store/hooks";
 import { getErrorMessage } from "../../utils/api-error";
 
 function WorkspacesPage() {
@@ -71,7 +72,8 @@ function WorkspacesPage() {
         (w.description ?? "").toLowerCase().includes(term),
     )
     .sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+      (a, b) =>
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
     );
 
   const openWorkspace = (id: string) => {
@@ -79,7 +81,10 @@ function WorkspacesPage() {
     navigate(`/workspaces/${id}`);
   };
 
-  const handleCreate = async (values: { name: string; description: string }) => {
+  const handleCreate = async (values: {
+    name: string;
+    description: string;
+  }) => {
     const created = await createWorkspace({
       name: values.name,
       ...(values.description && { description: values.description }),
@@ -94,7 +99,9 @@ function WorkspacesPage() {
     <div className="px-4 py-6 sm:px-6 lg:px-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-[28px] font-bold text-text-primary">Workspaces</h1>
+          <h1 className="text-[28px] font-bold text-text-primary">
+            Workspaces
+          </h1>
           <p className="mt-1 text-sm text-text-secondary">
             {isLoading
               ? "Loading your workspaces..."
@@ -126,11 +133,17 @@ function WorkspacesPage() {
         {isLoading ? (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="h-60 animate-pulse rounded-2xl bg-muted-surface" />
+              <div
+                key={i}
+                className="h-60 animate-pulse rounded-2xl bg-muted-surface"
+              />
             ))}
           </div>
         ) : loadError ? (
-          <div role="alert" className="rounded-2xl border border-error/20 bg-error-bg p-6 text-center">
+          <div
+            role="alert"
+            className="rounded-2xl border border-error/20 bg-error-bg p-6 text-center"
+          >
             <p className="text-sm text-error">{loadError}</p>
             <button
               type="button"
@@ -142,9 +155,12 @@ function WorkspacesPage() {
           </div>
         ) : workspaces.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border bg-surface p-12 text-center">
-            <p className="text-base font-semibold text-text-primary">No workspaces yet</p>
+            <p className="text-base font-semibold text-text-primary">
+              No workspaces yet
+            </p>
             <p className="mt-1 text-sm text-text-secondary">
-              Create your first workspace to start organizing tasks with your team.
+              Create your first workspace to start organizing tasks with your
+              team.
             </p>
             <button
               type="button"

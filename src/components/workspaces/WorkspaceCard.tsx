@@ -4,7 +4,7 @@ import MemberAvatars from "./MemberAvatars";
 
 type Props = {
   workspace: Workspace;
-  stats: WorkspaceStats | undefined; // undefined = still loading
+  stats: WorkspaceStats | undefined;
   isActive: boolean;
   onOpen: () => void;
 };
@@ -28,17 +28,22 @@ function WorkspaceCard({ workspace, stats, isActive, onOpen }: Props) {
   const display = (value: number | null | undefined) =>
     value === undefined ? "…" : value === null ? "–" : value;
 
-  const createdAt = new Date(workspace.created_at).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  const createdAt = new Date(workspace.created_at).toLocaleDateString(
+    undefined,
+    {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    },
+  );
 
   return (
     <article
       onClick={onOpen}
       className={`flex cursor-pointer flex-col rounded-2xl border bg-surface p-5 shadow-sm transition hover:shadow-md ${
-        isActive ? "border-primary-action ring-2 ring-primary/10" : "border-border"
+        isActive
+          ? "border-primary-action ring-2 ring-primary/10"
+          : "border-border"
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -52,9 +57,12 @@ function WorkspaceCard({ workspace, stats, isActive, onOpen }: Props) {
               Active
             </span>
           )}
+
           <span
             className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize ${
-              isAdmin ? "bg-in-review-bg text-in-review" : "bg-todo-bg text-todo"
+              isAdmin
+                ? "bg-in-review-bg text-in-review"
+                : "bg-todo-bg text-todo"
             }`}
           >
             {workspace.role}
@@ -62,7 +70,9 @@ function WorkspaceCard({ workspace, stats, isActive, onOpen }: Props) {
         </div>
       </div>
 
-      <h3 className="mt-4 truncate text-xl font-bold text-text-primary">{workspace.name}</h3>
+      <h3 className="mt-4 truncate text-xl font-bold text-text-primary">
+        {workspace.name}
+      </h3>
 
       <p className="mt-1 line-clamp-2 min-h-10 text-[13px] text-text-secondary">
         {workspace.description || "No description."}
@@ -111,7 +121,7 @@ function WorkspaceCard({ workspace, stats, isActive, onOpen }: Props) {
             onOpen();
           }}
           aria-label={`Open ${workspace.name}`}
-          className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e2f3f1] text-[#0b515c] transition hover:bg-[#cfeae6]"
+          className="flex h-9 w-9 items-center justify-center rounded-lg bg-soft-mint text-primary transition hover:bg-surface-alt"
         >
           <svg {...iconProps} className="h-5 w-5">
             <path d="M5 12h14M13 6l6 6-6 6" />

@@ -4,7 +4,7 @@ import type { Workspace } from "../../models/workspace.model";
 import { getErrorMessage } from "../../utils/api-error";
 
 type Props = {
-  workspace: Workspace | null; // null = create mode
+  workspace: Workspace | null;
   onClose: () => void;
   onSubmit: (values: { name: string; description: string }) => Promise<void>;
 };
@@ -39,7 +39,7 @@ function WorkspaceFormModal({ workspace, onClose, onSubmit }: Props) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-primary-dark/60 p-4"
       onClick={isSaving ? undefined : onClose}
     >
       <form
@@ -53,7 +53,10 @@ function WorkspaceFormModal({ workspace, onClose, onSubmit }: Props) {
 
         <div className="mt-5 space-y-4">
           <div>
-            <label htmlFor="ws-name" className="mb-1.5 block text-[13px] font-medium text-text-primary">
+            <label
+              htmlFor="ws-name"
+              className="mb-1.5 block text-[13px] font-medium text-text-primary"
+            >
               Name
             </label>
             <input
@@ -68,7 +71,10 @@ function WorkspaceFormModal({ workspace, onClose, onSubmit }: Props) {
           </div>
 
           <div>
-            <label htmlFor="ws-desc" className="mb-1.5 block text-[13px] font-medium text-text-primary">
+            <label
+              htmlFor="ws-desc"
+              className="mb-1.5 block text-[13px] font-medium text-text-primary"
+            >
               Description <span className="text-text-muted">(optional)</span>
             </label>
             <textarea
@@ -83,7 +89,10 @@ function WorkspaceFormModal({ workspace, onClose, onSubmit }: Props) {
           </div>
 
           {error && (
-            <div role="alert" className="rounded-lg border border-error/20 bg-error-bg px-3 py-2.5 text-xs text-error">
+            <div
+              role="alert"
+              className="rounded-lg border border-error/20 bg-error-bg px-3 py-2.5 text-xs text-error"
+            >
               {error}
             </div>
           )}
@@ -98,10 +107,11 @@ function WorkspaceFormModal({ workspace, onClose, onSubmit }: Props) {
           >
             Cancel
           </button>
+
           <button
             type="submit"
             disabled={isSaving}
-            className="h-10 rounded-xl bg-button-primary px-5 text-[13px] font-semibold text-white hover:bg-button-hover disabled:opacity-60"
+            className="h-10 rounded-xl bg-button-primary px-5 text-[13px] font-semibold text-text-inverse hover:bg-button-hover disabled:opacity-60"
           >
             {isSaving ? "Saving..." : isEdit ? "Save changes" : "Create"}
           </button>

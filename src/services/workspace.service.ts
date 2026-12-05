@@ -22,9 +22,9 @@ export async function getWorkspaces(): Promise<Workspace[]> {
 
 // GET /api/workspaces/:id
 export async function getWorkspaceDetails(id: string): Promise<Workspace> {
-  const response = await axiosInstance.get<ApiResponse<{ workspace: Workspace }>>(
-    `/workspaces/${id}`,
-  );
+  const response = await axiosInstance.get<
+    ApiResponse<{ workspace: Workspace }>
+  >(`/workspaces/${id}`);
   return response.data.data.workspace;
 }
 
@@ -44,10 +44,9 @@ export async function updateWorkspace(
   id: string,
   input: UpdateWorkspaceInput,
 ): Promise<Workspace> {
-  const response = await axiosInstance.patch<ApiResponse<{ workspace: Workspace }>>(
-    `/workspaces/${id}`,
-    input,
-  );
+  const response = await axiosInstance.patch<
+    ApiResponse<{ workspace: Workspace }>
+  >(`/workspaces/${id}`, input);
   return response.data.data.workspace;
 }
 
@@ -89,6 +88,29 @@ export async function getWorkspaceStats(id: string): Promise<WorkspaceStats> {
     tasksResult.status === "fulfilled" ? tasksResult.value.data.data : null;
 
   return { memberCount, members, taskCounts };
+}
+
+export interface WorkspaceAssignee {
+  id: string;
+  name: string;
+  avatarUrl: string | null;
+}
+
+export async function getWorkspaceMembers(
+  workspaceId: string,
+): Promise<WorkspaceAssignee[]> {
+  const response = await axiosInstance.get<ApiResponse<RawMember[]>>(
+    `/workspaces/${workspaceId}/members`,
+  );
+
+  return response.data.data.map((member) => ({
+    id: member.user_id,
+    name:
+      member.profile?.full_name ||
+      member.profile?.username ||
+      "Workspace member",
+    avatarUrl: member.profile?.avatar_url ?? null,
+  }));
 }
 
 export function totalTasks(counts: TaskCounts | null): number | null {
