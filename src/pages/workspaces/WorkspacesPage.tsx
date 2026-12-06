@@ -1,21 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 
+import DeleteWorkspaceModal from "../../components/workspaces/DeleteWorkspaceModal";
 import WorkspaceCard from "../../components/workspaces/WorkspaceCard";
 import WorkspaceFormModal from "../../components/workspaces/WorkspaceFormModal";
 
 import type { Workspace, WorkspaceStats } from "../../models/workspace.model";
 import {
   createWorkspace,
+  deleteWorkspace,
   getWorkspaces,
   getWorkspaceStats,
+  updateWorkspace,
 } from "../../services/workspace.service";
 import {
   clearActiveWorkspace,
   selectActiveWorkspaceId,
   setActiveWorkspaceId,
 } from "../../redux/store/activeWorkspaceSlice";
-
 import { useAppDispatch, useAppSelector } from "../../redux/store/hooks";
 import { getErrorMessage } from "../../utils/api-error";
 
@@ -31,6 +33,8 @@ function WorkspacesPage() {
 
   const [search, setSearch] = useState("");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<Workspace | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
 
   const loadStats = useCallback((id: string) => {
     getWorkspaceStats(id).then((result) =>
@@ -93,6 +97,43 @@ function WorkspacesPage() {
     loadStats(created.id);
     dispatch(setActiveWorkspaceId(created.id));
     setIsCreateOpen(false);
+  };
+
+  const handleEdit = async (values: { name: string; description: string }) => {
+    if (!editTarget) return;
+
+    // PATCH requires at least one field – send only what changed
+    const payload: { name?: string; description?: string | null } = {};
+    if (values.name !== editTarget.name) payload.name = values.name;
+    if (values.description !== (editTarget.description ?? ""))
+      payload.description = values.description || null;
+
+    if (Object.keys(payload).length === 0) {
+      setEditTarget(null);
+      return;
+    }
+
+    const updated = await updateWorkspace(editTarget.id, payload);
+    setWorkspaces((current) =>
+      current.map((w) => (w.id === updated.id ? updated : w)),
+    );
+    setEditTarget(null);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+
+    await deleteWorkspace(deleteTarget.id);
+
+    const remaining = workspaces.filter((w) => w.id !== deleteTarget.id);
+    setWorkspaces(remaining);
+
+    // If the deleted workspace was active, move the selection
+    if (activeWorkspaceId === deleteTarget.id) {
+      if (remaining.length > 0) dispatch(setActiveWorkspaceId(remaining[0].id));
+      else dispatch(clearActiveWorkspace());
+    }
+    setDeleteTarget(null);
   };
 
   return (
@@ -183,6 +224,8 @@ function WorkspacesPage() {
                 stats={stats[workspace.id]}
                 isActive={workspace.id === activeWorkspaceId}
                 onOpen={() => openWorkspace(workspace.id)}
+                onEdit={() => setEditTarget(workspace)}
+                onDelete={() => setDeleteTarget(workspace)}
               />
             ))}
           </div>
@@ -194,6 +237,22 @@ function WorkspacesPage() {
           workspace={null}
           onClose={() => setIsCreateOpen(false)}
           onSubmit={handleCreate}
+        />
+      )}
+
+      {editTarget && (
+        <WorkspaceFormModal
+          workspace={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSubmit={handleEdit}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteWorkspaceModal
+          workspace={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onConfirm={handleDelete}
         />
       )}
     </div>
