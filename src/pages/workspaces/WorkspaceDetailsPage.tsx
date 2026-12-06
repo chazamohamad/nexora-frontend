@@ -29,6 +29,9 @@ import {
 
 import CustomDropdown from "../../components/common/CustomDropdown";
 import TaskCreateModal from "../../components/workspaces/TaskCreateModal";
+import InviteMemberModal from "../../components/members/InviteMemberModal";
+import MemberAvatar from "../../components/members/MemberAvatar";
+import MembersSection from "../../components/members/MembersSection";
 
 import { getErrorMessage } from "../../utils/api-error";
 
@@ -36,8 +39,7 @@ import { getErrorMessage } from "../../utils/api-error";
 // TYPES
 // ==========================================
 
-type Tab = "overview" | "list";
-
+type Tab = "overview" | "list" | "members";
 type TaskPriority = Task["priority"];
 
 interface TaskUpdateInput {
@@ -317,6 +319,7 @@ function WorkspaceDetailsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
+    const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   // ==========================================
   // LOAD WORKSPACE
@@ -373,8 +376,8 @@ function WorkspaceDetailsPage() {
   // LOAD WORKSPACE TASKS
   // ==========================================
 
-  const loadTasks = useCallback(async () => {
-    if (!id) return;
+   const loadTasks = useCallback(async () => {
+    if (!id || activeTab === "members") return;
 
     setIsTasksLoading(true);
     setTaskError("");
@@ -541,7 +544,6 @@ function WorkspaceDetailsPage() {
       {/* ================================== */}
       {/* WORKSPACE HEADER */}
       {/* ================================== */}
-
       <section className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
         <div className="flex min-w-0 items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-in-review-bg text-in-review">
@@ -581,25 +583,74 @@ function WorkspaceDetailsPage() {
           </div>
         </div>
 
-        {/* Create Task Button */}
+        {/* Members preview, Invite and Create Task */}
 
-        <button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-button-primary px-5 text-sm font-semibold text-text-inverse shadow-sm transition hover:bg-button-hover"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            className="h-5 w-5"
+        <div className="flex flex-wrap items-center gap-3">
+          {members.length > 0 && (
+            <div
+              className="flex items-center -space-x-2"
+              aria-label={`${members.length} workspace members`}
+            >
+              {members.slice(0, 4).map((member) => (
+                <MemberAvatar
+                  key={member.id}
+                  userId={member.id}
+                  name={member.name}
+                  avatarUrl={member.avatarUrl}
+                  allUserIds={members.map((item) => item.id)}
+                  size="sm"
+                  className="ring-2 ring-surface"
+                />
+              ))}
+
+              {members.length > 4 && (
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-muted-surface text-[10px] font-semibold text-text-secondary ring-2 ring-surface">
+                  +{members.length - 4}
+                </span>
+              )}
+            </div>
+          )}
+
+          {workspace.role === "admin" && (
+            <button
+              type="button"
+              onClick={() => setIsInviteOpen(true)}
+              className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 text-sm font-semibold text-text-primary shadow-sm transition hover:bg-soft-mint"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                className="h-5 w-5"
+              >
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                <circle cx="9" cy="7" r="4" />
+                <path d="M19 8v6M16 11h6" />
+              </svg>
+              Invite Members
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setIsCreateOpen(true)}
+            className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-button-primary px-5 text-sm font-semibold text-text-inverse shadow-sm transition hover:bg-button-hover"
           >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Create Task
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              className="h-5 w-5"
+            >
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Create Task
+          </button>
+        </div>
       </section>
+      
 
       {/* ================================== */}
       {/* WORKSPACE TABS */}
@@ -651,7 +702,31 @@ function WorkspaceDetailsPage() {
             <circle cx="4" cy="12" r="1" />
             <circle cx="4" cy="18" r="1" />
           </svg>
-          List
+                    List
+        </button>
+
+        <button
+          type="button"
+          onClick={() => changeTab("members")}
+          className={`flex items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
+            activeTab === "members"
+              ? "bg-button-primary text-text-inverse"
+              : "text-text-secondary hover:bg-soft-mint hover:text-primary"
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            className="h-5 w-5"
+          >
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+          Members
         </button>
       </nav>
 
@@ -825,7 +900,18 @@ function WorkspaceDetailsPage() {
           )}
         </section>
       )}
+      {/* ================================== */}
+      {/* MEMBERS TAB */}
+      {/* ================================== */}
 
+      {activeTab === "members" && (
+        <MembersSection
+          workspaceId={workspace.id}
+          isAdmin={workspace.role === "admin"}
+          onInviteClick={() => setIsInviteOpen(true)}
+          onMembersChanged={loadMembers}
+        />
+      )}
       {/* ================================== */}
       {/* CREATE TASK MODAL */}
       {/* ================================== */}
@@ -836,7 +922,18 @@ function WorkspaceDetailsPage() {
           membersLoading={membersLoading}
           membersError={membersError}
           onClose={() => setIsCreateOpen(false)}
-          onSubmit={handleCreateTask}
+           onSubmit={handleCreateTask}
+        />
+      )}
+
+      {/* ================================== */}
+      {/* INVITE MEMBER MODAL */}
+      {/* ================================== */}
+
+      {isInviteOpen && (
+        <InviteMemberModal
+          workspaceId={workspace.id}
+          onClose={() => setIsInviteOpen(false)}
         />
       )}
     </div>
