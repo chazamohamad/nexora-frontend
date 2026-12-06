@@ -29,6 +29,7 @@ export interface Task {
 export interface TaskFilters {
   status?: TaskStatus;
   priority?: TaskPriority;
+  userId?: string;
   search?: string;
   sortOrder?: "asc" | "desc";
   page?: number;
@@ -49,14 +50,6 @@ export interface WorkspaceTaskCounts {
   in_progress: number;
   in_review: number;
   done: number;
-}
-
-export interface CreateTaskInput {
-  title: string;
-  description?: string | null;
-  status?: TaskStatus;
-  priority?: TaskPriority;
-  due_date?: string | null;
 }
 
 export interface CreateTaskInput {

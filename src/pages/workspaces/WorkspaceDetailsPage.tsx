@@ -25,10 +25,13 @@ import {
   getWorkspaceTasks,
   createWorkspaceTask,
   updateTask,
+  deleteTask,
 } from "../../services/task.service";
 
 import CustomDropdown from "../../components/common/CustomDropdown";
+import DeleteTaskModal from "../../components/workspaces/DeleteTaskModal";
 import TaskCreateModal from "../../components/workspaces/TaskCreateModal";
+
 import InviteMemberModal from "../../components/members/InviteMemberModal";
 import MemberAvatar from "../../components/members/MemberAvatar";
 import MembersSection from "../../components/members/MembersSection";
@@ -40,12 +43,12 @@ import { getErrorMessage } from "../../utils/api-error";
 // ==========================================
 
 type Tab = "overview" | "list" | "members";
+
 type TaskPriority = Task["priority"];
 
 interface TaskUpdateInput {
   status?: TaskStatus;
   priority?: TaskPriority;
-  assignee_id?: string | null;
 }
 
 // ==========================================
@@ -116,9 +119,6 @@ const PRIORITY_CONFIG: Record<
 // AVATAR COLORS
 // ==========================================
 
-// These colors already exist in src/index.css.
-// No new colors are introduced.
-
 const AVATAR_COLORS = [
   {
     background: "bg-avatar-purple",
@@ -151,9 +151,6 @@ const AVATAR_COLORS = [
 // ==========================================
 
 function getAvatarColor(userId: string, members: WorkspaceMemberPreview[]) {
-  // Sort by ID to make color assignment independent
-  // of the order in which the API returns members.
-
   const sortedMembers = [...members].sort((a, b) => a.id.localeCompare(b.id));
 
   const memberIndex = sortedMembers.findIndex((member) => member.id === userId);
@@ -191,7 +188,6 @@ function formatRelativeDate(date: string) {
   }
 
   const diff = Date.now() - value;
-
   const minutes = Math.floor(diff / 60000);
 
   if (minutes < 1) return "Just now";
@@ -313,13 +309,18 @@ function WorkspaceDetailsPage() {
   const [taskError, setTaskError] = useState("");
 
   // ==========================================
-  // MODAL AND UPDATE STATES
+  // MODAL STATES
   // ==========================================
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
+  const [taskToEdit, setTaskToEdit] = useState<Task | null>(null);
+
+  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+
   const [updatingTaskId, setUpdatingTaskId] = useState<string | null>(null);
-    const [isInviteOpen, setIsInviteOpen] = useState(false);
+
+  const [isInviteOpen, setIsInviteOpen] = useState(false);
 
   // ==========================================
   // LOAD WORKSPACE
@@ -359,7 +360,6 @@ function WorkspaceDetailsPage() {
     try {
       const result = await getWorkspaceStats(id);
 
-      // memberCount === null means the members request failed.
       if (result.memberCount === null) {
         throw new Error("Unable to retrieve workspace members.");
       }
@@ -376,7 +376,7 @@ function WorkspaceDetailsPage() {
   // LOAD WORKSPACE TASKS
   // ==========================================
 
-   const loadTasks = useCallback(async () => {
+  const loadTasks = useCallback(async () => {
     if (!id || activeTab === "members") return;
 
     setIsTasksLoading(true);
@@ -384,7 +384,9 @@ function WorkspaceDetailsPage() {
 
     const filters: TaskFilters = {
       page: activeTab === "overview" ? 1 : page,
+
       limit: activeTab === "overview" ? 5 : 20,
+
       sortOrder: "desc",
 
       ...(activeTab === "list" && search.trim()
@@ -423,6 +425,22 @@ function WorkspaceDetailsPage() {
   }, [loadTasks]);
 
   // ==========================================
+  // REFRESH TASK COUNTS
+  // ==========================================
+
+  const refreshCounts = async () => {
+    if (!id) return;
+
+    try {
+      const updatedCounts = await getWorkspaceTaskCounts(id);
+
+      setCounts(updatedCounts);
+    } catch (error: unknown) {
+      setTaskError(getErrorMessage(error));
+    }
+  };
+
+  // ==========================================
   // CREATE TASK
   // ==========================================
 
@@ -431,21 +449,18 @@ function WorkspaceDetailsPage() {
 
     try {
       await createWorkspaceTask(id, input);
-
-      setIsCreateOpen(false);
-
-      const updatedCounts = await getWorkspaceTaskCounts(id);
-
-      setCounts(updatedCounts);
-
-      await loadTasks();
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error));
     }
+
+    setIsCreateOpen(false);
+
+    await loadTasks();
+    await refreshCounts();
   };
 
   // ==========================================
-  // UPDATE TASK
+  // INLINE TASK UPDATE
   // ==========================================
 
   const handleTaskUpdate = async (taskId: string, updates: TaskUpdateInput) => {
@@ -455,23 +470,88 @@ function WorkspaceDetailsPage() {
       setUpdatingTaskId(taskId);
       setTaskError("");
 
-      // Send the changed field to the backend.
       await updateTask(taskId, updates);
 
-      // Refresh task information.
-      await loadTasks();
+      if (
+        statusFilter &&
+        updates.status &&
+        updates.status !== statusFilter &&
+        tasks.length === 1 &&
+        page > 1
+      ) {
+        setPage((current) => current - 1);
+      } else {
+        await loadTasks();
+      }
 
-      // Refresh counts only when the status changes.
-      if (updates.status && id) {
-        const updatedCounts = await getWorkspaceTaskCounts(id);
-
-        setCounts(updatedCounts);
+      if (updates.status) {
+        await refreshCounts();
       }
     } catch (error: unknown) {
       setTaskError(getErrorMessage(error));
     } finally {
       setUpdatingTaskId(null);
     }
+  };
+
+  // ==========================================
+  // UPDATE TASK USING MODAL
+  // ==========================================
+
+  const handleEditTask = async (input: CreateTaskInput) => {
+    if (!taskToEdit || !id) return;
+
+    const { title, description, status, priority, assignee_id, due_date } =
+      input;
+
+    try {
+      await updateTask(taskToEdit.id, {
+        title,
+        description,
+        status,
+        priority,
+        assignee_id,
+        due_date,
+      });
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error));
+    }
+
+    setTaskToEdit(null);
+
+    if (
+      statusFilter &&
+      status &&
+      status !== statusFilter &&
+      tasks.length === 1 &&
+      page > 1
+    ) {
+      setPage((current) => current - 1);
+    } else {
+      await loadTasks();
+    }
+
+    await refreshCounts();
+  };
+
+  // ==========================================
+  // DELETE TASK
+  // ==========================================
+
+  const handleDeleteTask = async () => {
+    if (!taskToDelete || !id) return;
+
+    await deleteTask(taskToDelete.id);
+
+    setTaskToDelete(null);
+
+    if (tasks.length === 1 && page > 1) {
+      setPage((current) => current - 1);
+    } else {
+      await loadTasks();
+    }
+
+    await refreshCounts();
   };
 
   // ==========================================
@@ -544,6 +624,7 @@ function WorkspaceDetailsPage() {
       {/* ================================== */}
       {/* WORKSPACE HEADER */}
       {/* ================================== */}
+
       <section className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
         <div className="flex min-w-0 items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-in-review-bg text-in-review">
@@ -583,7 +664,7 @@ function WorkspaceDetailsPage() {
           </div>
         </div>
 
-        {/* Members preview, Invite and Create Task */}
+        {/* Members Preview, Invite and Create Task */}
 
         <div className="flex flex-wrap items-center gap-3">
           {members.length > 0 && (
@@ -611,6 +692,8 @@ function WorkspaceDetailsPage() {
             </div>
           )}
 
+          {/* Invite Members */}
+
           {workspace.role === "admin" && (
             <button
               type="button"
@@ -625,12 +708,16 @@ function WorkspaceDetailsPage() {
                 className="h-5 w-5"
               >
                 <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+
                 <circle cx="9" cy="7" r="4" />
+
                 <path d="M19 8v6M16 11h6" />
               </svg>
               Invite Members
             </button>
           )}
+
+          {/* Create Task */}
 
           <button
             type="button"
@@ -650,17 +737,18 @@ function WorkspaceDetailsPage() {
           </button>
         </div>
       </section>
-      
 
       {/* ================================== */}
       {/* WORKSPACE TABS */}
       {/* ================================== */}
 
-      <nav className="flex gap-2 border-b border-divider">
+      <nav className="flex gap-2 overflow-x-auto border-b border-divider">
+        {/* Overview */}
+
         <button
           type="button"
           onClick={() => changeTab("overview")}
-          className={`flex items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
             activeTab === "overview"
               ? "bg-button-primary text-text-inverse"
               : "text-text-secondary hover:bg-soft-mint hover:text-primary"
@@ -674,17 +762,22 @@ function WorkspaceDetailsPage() {
             className="h-5 w-5"
           >
             <rect x="3" y="3" width="7" height="7" rx="1.5" />
+
             <rect x="14" y="3" width="7" height="7" rx="1.5" />
+
             <rect x="3" y="14" width="7" height="7" rx="1.5" />
+
             <rect x="14" y="14" width="7" height="7" rx="1.5" />
           </svg>
           Overview
         </button>
 
+        {/* List */}
+
         <button
           type="button"
           onClick={() => changeTab("list")}
-          className={`flex items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
             activeTab === "list"
               ? "bg-button-primary text-text-inverse"
               : "text-text-secondary hover:bg-soft-mint hover:text-primary"
@@ -698,17 +791,22 @@ function WorkspaceDetailsPage() {
             className="h-5 w-5"
           >
             <path d="M9 6h12M9 12h12M9 18h12" />
+
             <circle cx="4" cy="6" r="1" />
+
             <circle cx="4" cy="12" r="1" />
+
             <circle cx="4" cy="18" r="1" />
           </svg>
-                    List
+          List
         </button>
+
+        {/* Members */}
 
         <button
           type="button"
           onClick={() => changeTab("members")}
-          className={`flex items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
+          className={`flex shrink-0 items-center gap-2 rounded-t-xl px-5 py-3 text-sm font-semibold transition ${
             activeTab === "members"
               ? "bg-button-primary text-text-inverse"
               : "text-text-secondary hover:bg-soft-mint hover:text-primary"
@@ -722,8 +820,11 @@ function WorkspaceDetailsPage() {
             className="h-5 w-5"
           >
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+
             <circle cx="9" cy="7" r="4" />
+
             <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
           Members
@@ -791,10 +892,11 @@ function WorkspaceDetailsPage() {
               <TaskTable
                 tasks={tasks}
                 members={members}
-                membersLoading={membersLoading}
                 isLoading={isTasksLoading}
                 onTaskUpdate={handleTaskUpdate}
                 updatingTaskId={updatingTaskId}
+                onEdit={setTaskToEdit}
+                onDelete={setTaskToDelete}
                 compact
               />
             )}
@@ -819,7 +921,7 @@ function WorkspaceDetailsPage() {
               </p>
             </div>
 
-            {/* Search and Status Filter */}
+            {/* Search and Filter */}
 
             <div className="flex flex-col gap-3 sm:flex-row">
               <input
@@ -843,18 +945,33 @@ function WorkspaceDetailsPage() {
                   }}
                   ariaLabel="Filter tasks by status"
                   options={[
-                    { value: "", label: "All statuses" },
-                    { value: "todo", label: "To Do" },
-                    { value: "in_progress", label: "In Progress" },
-                    { value: "in_review", label: "In Review" },
-                    { value: "done", label: "Done" },
+                    {
+                      value: "",
+                      label: "All statuses",
+                    },
+                    {
+                      value: "todo",
+                      label: "To Do",
+                    },
+                    {
+                      value: "in_progress",
+                      label: "In Progress",
+                    },
+                    {
+                      value: "in_review",
+                      label: "In Review",
+                    },
+                    {
+                      value: "done",
+                      label: "Done",
+                    },
                   ]}
                 />
               </div>
             </div>
           </div>
 
-          {/* Task Table */}
+          {/* Tasks Table */}
 
           {taskError ? (
             <ErrorMessage message={taskError} onRetry={loadTasks} />
@@ -863,10 +980,11 @@ function WorkspaceDetailsPage() {
               <TaskTable
                 tasks={tasks}
                 members={members}
-                membersLoading={membersLoading}
                 isLoading={isTasksLoading}
                 onTaskUpdate={handleTaskUpdate}
                 updatingTaskId={updatingTaskId}
+                onEdit={setTaskToEdit}
+                onDelete={setTaskToDelete}
               />
 
               {/* Pagination */}
@@ -900,6 +1018,7 @@ function WorkspaceDetailsPage() {
           )}
         </section>
       )}
+
       {/* ================================== */}
       {/* MEMBERS TAB */}
       {/* ================================== */}
@@ -912,6 +1031,7 @@ function WorkspaceDetailsPage() {
           onMembersChanged={loadMembers}
         />
       )}
+
       {/* ================================== */}
       {/* CREATE TASK MODAL */}
       {/* ================================== */}
@@ -922,7 +1042,36 @@ function WorkspaceDetailsPage() {
           membersLoading={membersLoading}
           membersError={membersError}
           onClose={() => setIsCreateOpen(false)}
-           onSubmit={handleCreateTask}
+          onSubmit={handleCreateTask}
+        />
+      )}
+
+      {/* ================================== */}
+      {/* UPDATE TASK MODAL */}
+      {/* ================================== */}
+
+      {taskToEdit && (
+        <TaskCreateModal
+          key={taskToEdit.id}
+          task={taskToEdit}
+          members={members}
+          membersLoading={membersLoading}
+          membersError={membersError}
+          onClose={() => setTaskToEdit(null)}
+          onSubmit={handleEditTask}
+        />
+      )}
+
+      {/* ================================== */}
+      {/* DELETE TASK MODAL */}
+      {/* ================================== */}
+
+      {taskToDelete && (
+        <DeleteTaskModal
+          key={taskToDelete.id}
+          task={taskToDelete}
+          onClose={() => setTaskToDelete(null)}
+          onConfirm={handleDeleteTask}
         />
       )}
 
@@ -1007,6 +1156,7 @@ function StatCard({
           {icon === "eye" && (
             <>
               <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+
               <circle cx="12" cy="12" r="3" />
             </>
           )}
@@ -1038,18 +1188,20 @@ function StatCard({
 function TaskTable({
   tasks,
   members,
-  membersLoading,
   isLoading,
   onTaskUpdate,
   updatingTaskId,
+  onEdit,
+  onDelete,
   compact = false,
 }: {
   tasks: Task[];
   members: WorkspaceMemberPreview[];
-  membersLoading: boolean;
   isLoading: boolean;
   onTaskUpdate: (id: string, updates: TaskUpdateInput) => Promise<void>;
   updatingTaskId: string | null;
+  onEdit: (task: Task) => void;
+  onDelete: (task: Task) => void;
   compact?: boolean;
 }) {
   // ==========================================
@@ -1057,24 +1209,37 @@ function TaskTable({
   // ==========================================
 
   const statusOptions = [
-    { value: "todo", label: "To Do" },
-    { value: "in_progress", label: "In Progress" },
-    { value: "in_review", label: "In Review" },
-    { value: "done", label: "Done" },
+    {
+      value: "todo",
+      label: "To Do",
+    },
+    {
+      value: "in_progress",
+      label: "In Progress",
+    },
+    {
+      value: "in_review",
+      label: "In Review",
+    },
+    {
+      value: "done",
+      label: "Done",
+    },
   ];
 
   const priorityOptions = [
-    { value: "low", label: "Low" },
-    { value: "medium", label: "Medium" },
-    { value: "high", label: "High" },
-  ];
-
-  const assigneeOptions = [
-    { value: "", label: "Unassigned" },
-    ...members.map((member) => ({
-      value: member.id,
-      label: member.name,
-    })),
+    {
+      value: "low",
+      label: "Low",
+    },
+    {
+      value: "medium",
+      label: "Medium",
+    },
+    {
+      value: "high",
+      label: "High",
+    },
   ];
 
   // ==========================================
@@ -1095,7 +1260,7 @@ function TaskTable({
   }
 
   // ==========================================
-  // EMPTY
+  // EMPTY STATE
   // ==========================================
 
   if (tasks.length === 0) {
@@ -1116,7 +1281,11 @@ function TaskTable({
 
   return (
     <div className="w-full overflow-x-auto">
-      <table className="w-full min-w-[850px] text-left">
+      <table
+        className={`w-full text-left ${
+          compact ? "min-w-[680px]" : "min-w-[950px]"
+        }`}
+      >
         {/* TABLE HEADER */}
 
         <thead>
@@ -1130,6 +1299,8 @@ function TaskTable({
             {!compact && <th className="px-5 py-3">Priority</th>}
 
             <th className="px-5 py-3">Updated</th>
+
+            {!compact && <th className="px-5 py-3 text-right">Actions</th>}
           </tr>
         </thead>
 
@@ -1137,8 +1308,6 @@ function TaskTable({
 
         <tbody>
           {tasks.map((task) => {
-            const isUpdating = updatingTaskId === task.id;
-
             const member = members.find((item) => item.id === task.assignee_id);
 
             const assigneeName = getUserName(
@@ -1163,10 +1332,15 @@ function TaskTable({
                 key={task.id}
                 className="border-t border-divider transition hover:bg-background/70"
               >
-                {/* TASK */}
+                {/* ================================== */}
+                {/* TASK TITLE */}
+                {/* ================================== */}
 
                 <td className="max-w-[300px] px-5 py-4">
-                  <p className="truncate text-sm font-semibold text-text-primary">
+                  <p
+                    title={task.title}
+                    className="truncate text-sm font-semibold text-text-primary"
+                  >
                     {task.title}
                   </p>
 
@@ -1177,15 +1351,17 @@ function TaskTable({
                   )}
                 </td>
 
-                {/* ASSIGNEE */}
+                {/* ================================== */}
+                {/* ASSIGNEE - READ ONLY IN TABLE */}
+                {/* ================================== */}
 
-                <td className="min-w-[240px] px-5 py-4">
+                <td className="min-w-[190px] px-5 py-4">
                   <div className="flex items-center gap-2.5">
-                    {/* Avatar + Colored Ring */}
+                    {/* Avatar and Colored Ring */}
 
                     <div
                       title={assigneeName}
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-text-inverse ring-2 ring-offset-2 ring-offset-surface ${avatarColor.background} ${avatarColor.ring}`}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] font-semibold text-text-inverse ring-2 ring-offset-2 ring-offset-surface ${avatarColor.background} ${avatarColor.ring}`}
                     >
                       {avatarUrl ? (
                         <img
@@ -1198,55 +1374,57 @@ function TaskTable({
                       )}
                     </div>
 
-                    {/* Assignee Dropdown */}
+                    {/* Assignee Name */}
 
-                    {!compact ? (
-                      <div className="min-w-0 flex-1">
-                        <CustomDropdown
-                          value={task.assignee_id ?? ""}
-                          onChange={(value) => {
-                            void onTaskUpdate(task.id, {
-                              assignee_id: value || null,
-                            });
-                          }}
-                          disabled={isUpdating || membersLoading}
-                          ariaLabel={`Change assignee for ${task.title}`}
-                          className="!h-9 !border-transparent !bg-transparent !px-2 !shadow-none hover:!border-border hover:!bg-surface focus:!border-primary-action"
-                          options={assigneeOptions}
-                        />
-                      </div>
-                    ) : (
-                      <span className="truncate text-xs text-text-secondary">
-                        {assigneeName}
-                      </span>
-                    )}
+                    <span
+                      title={assigneeName}
+                      className="truncate text-xs font-medium text-text-secondary"
+                    >
+                      {assigneeName}
+                    </span>
                   </div>
                 </td>
 
-                {/* STATUS DROPDOWN */}
+                {/* ================================== */}
+                {/* STATUS */}
+                {/* ================================== */}
 
-                <td className="min-w-[170px] px-5 py-4">
-                  <div className="w-36">
-                    <CustomDropdown
-                      value={task.status}
-                      onChange={(value) => {
-                        void onTaskUpdate(task.id, {
-                          status: value as TaskStatus,
-                        });
-                      }}
-                      disabled={isUpdating}
-                      ariaLabel={`Change status of ${task.title}`}
-                      className={`!h-9 !border-transparent !shadow-none ${statusConfig.dropdown}`}
-                      options={statusOptions}
-                    />
-                  </div>
+                <td className="min-w-[160px] px-5 py-4">
+                  {compact ? (
+                    /* Recent Tasks - Read Only */
+
+                    <span
+                      className={`inline-flex whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold ${statusConfig.badge}`}
+                    >
+                      {statusConfig.label}
+                    </span>
+                  ) : (
+                    /* All Tasks - Editable */
+
+                    <div className="w-36">
+                      <CustomDropdown
+                        value={task.status}
+                        onChange={(value) => {
+                          void onTaskUpdate(task.id, {
+                            status: value as TaskStatus,
+                          });
+                        }}
+                        disabled={!!updatingTaskId}
+                        ariaLabel={`Change status of ${task.title}`}
+                        className={`!h-9 !border-transparent !shadow-none ${statusConfig.dropdown}`}
+                        options={statusOptions}
+                      />
+                    </div>
+                  )}
                 </td>
 
-                {/* PRIORITY DROPDOWN */}
+                {/* ================================== */}
+                {/* PRIORITY */}
+                {/* ================================== */}
 
                 {!compact && (
-                  <td className="min-w-[150px] px-5 py-4">
-                    <div className="w-32">
+                  <td className="min-w-[140px] px-5 py-4">
+                    <div className="w-28">
                       <CustomDropdown
                         value={task.priority}
                         onChange={(value) => {
@@ -1254,7 +1432,7 @@ function TaskTable({
                             priority: value as TaskPriority,
                           });
                         }}
-                        disabled={isUpdating}
+                        disabled={!!updatingTaskId}
                         ariaLabel={`Change priority of ${task.title}`}
                         className={`!h-9 !border-transparent !shadow-none ${priorityConfig.dropdown}`}
                         options={priorityOptions}
@@ -1263,11 +1441,69 @@ function TaskTable({
                   </td>
                 )}
 
+                {/* ================================== */}
                 {/* UPDATED */}
+                {/* ================================== */}
 
                 <td className="whitespace-nowrap px-5 py-4 text-xs text-text-secondary">
                   {formatRelativeDate(task.updated_at)}
                 </td>
+
+                {/* ================================== */}
+                {/* ACTIONS */}
+                {/* ================================== */}
+
+                {!compact && (
+                  <td className="px-5 py-4">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* Update Task */}
+
+                      <button
+                        type="button"
+                        disabled={!!updatingTaskId}
+                        onClick={() => onEdit(task)}
+                        title="Update task"
+                        aria-label={`Update ${task.title}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-soft-mint text-primary transition hover:bg-surface-alt disabled:opacity-50"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="m16 3 5 5-12 12-6 1 1-6L16 3ZM14 5l5 5" />
+                        </svg>
+                      </button>
+
+                      {/* Delete Task */}
+
+                      <button
+                        type="button"
+                        disabled={!!updatingTaskId}
+                        onClick={() => onDelete(task)}
+                        title="Delete task"
+                        aria-label={`Delete ${task.title}`}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg bg-error-bg text-error transition hover:bg-error/15 disabled:opacity-50"
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          className="h-4 w-4"
+                        >
+                          <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" />
+                        </svg>
+                      </button>
+                    </div>
+                  </td>
+                )}
               </tr>
             );
           })}

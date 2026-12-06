@@ -59,17 +59,23 @@ function CustomDropdown({
 
     const rect = triggerRef.current.getBoundingClientRect();
 
+    const gap = 6;
+
+    const menuHeight = Math.min(240, options.length * 40 + 14);
+
     const spaceBelow = window.innerHeight - rect.bottom;
     const spaceAbove = rect.top;
 
-    const openAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
+    const openAbove = spaceBelow < menuHeight + gap && spaceAbove > spaceBelow;
 
-    const availableSpace = openAbove ? spaceAbove - 12 : spaceBelow - 12;
-
-    const maxHeight = Math.max(80, Math.min(240, availableSpace));
+    const maxHeight = Math.min(
+      menuHeight,
+      Math.max(0, (openAbove ? spaceAbove : spaceBelow) - gap - 8),
+    );
 
     setPosition({
-      top: openAbove ? rect.top - maxHeight - 8 : rect.bottom + 8,
+      top: openAbove ? rect.top - maxHeight - gap : rect.bottom + gap,
+
       left: rect.left,
       width: rect.width,
       maxHeight,
@@ -213,13 +219,13 @@ function CustomDropdown({
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => handleSelect(option.value)}
-                  className={`flex min-h-10 w-full items-center rounded-lg px-3 py-2 text-left text-sm transition-colors ${
+                  className={`flex min-h-10 w-full items-center rounded-lg px-2 py-2 text-left text-sm transition-colors ${
                     isSelected
                       ? "bg-soft-mint font-semibold text-primary"
                       : "text-text-secondary hover:bg-surface-alt hover:text-text-primary"
                   }`}
                 >
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="flex-1 whitespace-nowrap">
                     {option.label}
                   </span>
 

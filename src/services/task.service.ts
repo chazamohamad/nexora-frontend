@@ -10,7 +10,10 @@ import type {
   CreateTaskInput,
 } from "../models/task.model";
 
-// GET /api/workspaces/:id/tasks/count
+// ==========================================
+// GET WORKSPACE TASK COUNTS
+// ==========================================
+
 export async function getWorkspaceTaskCounts(
   workspaceId: string,
 ): Promise<WorkspaceTaskCounts> {
@@ -21,28 +24,55 @@ export async function getWorkspaceTaskCounts(
   return response.data.data;
 }
 
-// GET /api/workspaces/:id/tasks
+// ==========================================
+// GET WORKSPACE TASKS
+// ==========================================
+
 export async function getWorkspaceTasks(
   workspaceId: string,
   filters: TaskFilters = {},
-): Promise<{ tasks: Task[]; pagination: TaskPagination }> {
+): Promise<{
+  tasks: Task[];
+  pagination: TaskPagination;
+}> {
   const response = await axiosInstance.get<
-    ApiResponse<{ tasks: Task[]; pagination: TaskPagination }>
+    ApiResponse<{
+      tasks: Task[];
+      pagination: TaskPagination;
+    }>
   >(`/workspaces/${workspaceId}/tasks`, {
     params: {
       page: filters.page ?? 1,
+
       limit: filters.limit ?? 20,
+
       sortOrder: filters.sortOrder ?? "desc",
-      ...(filters.status && { status: filters.status }),
-      ...(filters.priority && { priority: filters.priority }),
-      ...(filters.search && { search: filters.search }),
+
+      ...(filters.status && {
+        status: filters.status,
+      }),
+
+      ...(filters.priority && {
+        priority: filters.priority,
+      }),
+
+      ...(filters.userId && {
+        userId: filters.userId,
+      }),
+
+      ...(filters.search && {
+        search: filters.search,
+      }),
     },
   });
 
   return response.data.data;
 }
 
-// POST /api/workspaces/:id/tasks
+// ==========================================
+// CREATE TASK
+// ==========================================
+
 export async function createWorkspaceTask(
   workspaceId: string,
   input: CreateTaskInput,
@@ -55,7 +85,10 @@ export async function createWorkspaceTask(
   return response.data.data.task;
 }
 
-// PATCH /api/tasks/:id
+// ==========================================
+// UPDATE TASK
+// ==========================================
+
 export async function updateTask(
   taskId: string,
   input: Partial<CreateTaskInput>,
@@ -66,4 +99,12 @@ export async function updateTask(
   );
 
   return response.data.data.task;
+}
+
+// ==========================================
+// DELETE TASK
+// ==========================================
+
+export async function deleteTask(taskId: string): Promise<void> {
+  await axiosInstance.delete(`/tasks/${taskId}`);
 }
