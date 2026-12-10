@@ -8,6 +8,7 @@ import ProtectedRoute from "./routes/ProtectedRoute";
 import WorkspacesPage from "./pages/workspaces/WorkspacesPage";
 
 import WorkspaceDetailsPage from "./pages/workspaces/WorkspaceDetailsPage";
+import AcceptInvitationPage from "./pages/invitations/AcceptInvitationPage";
 
 type ComingSoonPageProps = {
   title: string;
@@ -42,6 +43,12 @@ function App() {
             <Route path="workspaces" element={<WorkspacesPage />} />
 
             <Route path="workspaces/:id" element={<WorkspaceDetailsPage />} />
+                        <Route path="workspaces/:id" element={<WorkspaceDetailsPage />} />
+
+            <Route
+              path="invitations/accept"
+              element={<AcceptInvitationPage />}
+            />
 
             <Route path="tasks" element={<ComingSoonPage title="My Tasks" />} />
 

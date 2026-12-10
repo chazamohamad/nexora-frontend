@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 import MemberAvatar from "./MemberAvatar";
+import { getAuthData } from "../../utils/session-storage";
 
 import { useWorkspaceMembers } from "../../hooks/useWorkspaceMembers";
 import type { WorkspaceMember, WorkspaceRole } from "../../models/member.model";
@@ -18,8 +19,7 @@ import {
 interface MembersSectionProps {
   workspaceId: string;
   isAdmin: boolean;
-  // Optional: hides the actions menu on the current user's own row
-  currentUserId?: string;
+  
   onInviteClick: () => void;
   onMembersChanged: () => void;
 }
@@ -204,12 +204,13 @@ function MemberActionsMenu({
 function MembersSection({
   workspaceId,
   isAdmin,
-  currentUserId,
   onInviteClick,
   onMembersChanged,
 }: MembersSectionProps) {
   const { members, isLoading, error, reload } =
     useWorkspaceMembers(workspaceId);
+      // The actions menu is hidden on the current user's own row
+  const currentUserId = getAuthData()?.user.id;
 
   const [banner, setBanner] = useState<Banner>(null);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
@@ -275,12 +276,20 @@ function MembersSection({
     setRemoveError("");
 
     try {
-      await removeMember(workspaceId, memberToRemove.user_id);
+           const removed = await removeMember(workspaceId, memberToRemove.user_id);
+      const unassigned = removed.unassigned_tasks_count ?? 0;
 
       setMemberToRemove(null);
       setBanner({
         type: "success",
-        text: `${name} was removed from the workspace.`,
+        text:
+          unassigned > 0
+            ? `${name} was removed from the workspace. ${unassigned} task${
+                unassigned === 1 ? "" : "s"
+              } previously assigned to them ${
+                unassigned === 1 ? "is" : "are"
+              } now unassigned.`
+            : `${name} was removed from the workspace.`,
       });
 
       await reload(true);
@@ -405,7 +414,8 @@ function MembersSection({
           /* TABLE */
 
           <div className="w-full overflow-x-auto">
-<table className="w-full min-w-160 text-left">              <thead>
+                        <table className="w-full min-w-160 text-left">
+              <thead>
                 <tr className="bg-surface-alt text-xs font-semibold text-text-secondary">
                   <th className="px-5 py-3">Member</th>
                   <th className="px-5 py-3">Role</th>
@@ -420,7 +430,6 @@ function MembersSection({
                 {members.map((member) => {
                   const name = getMemberName(member);
                   const username = member.profile?.username;
-
                   const showActions =
                     isAdmin && member.user_id !== currentUserId;
 
@@ -527,7 +536,8 @@ function MembersSection({
               <span className="font-semibold text-text-primary">
                 {getMemberName(memberToRemove)}
               </span>{" "}
-              from this workspace?
+                           from this workspace? Any tasks assigned to this member will
+              become unassigned.
             </p>
 
             {removeError && (

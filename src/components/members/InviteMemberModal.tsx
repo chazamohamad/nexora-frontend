@@ -35,16 +35,20 @@ function InviteMemberModal({ workspaceId, onClose }: InviteMemberModalProps) {
   const [result, setResult] = useState<CreateInvitationResult | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Close with the Escape key
+    // Escape and clicking outside must not close the modal while submitting,
+  // or after the link is created (it is shown only once).
+  // In that case the user closes it explicitly with "Done".
+  const canDismiss = !isSubmitting && !result;
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && canDismiss) onClose();
     };
 
     window.addEventListener("keydown", handleKeyDown);
 
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
+  }, [onClose, canDismiss]);
 
   const inviteLink = result
     ? `${window.location.origin}/invitations/accept?token=${result.token}`
@@ -70,8 +74,8 @@ function InviteMemberModal({ workspaceId, onClose }: InviteMemberModalProps) {
       });
 
       setResult(created);
-    } catch (error: unknown) {
-      setError(parseApiError(error).message);
+        } catch (err: unknown) {
+      setError(parseApiError(err).message);
     } finally {
       setIsSubmitting(false);
     }

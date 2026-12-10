@@ -5,6 +5,7 @@ import axiosInstance from "../axios/axios.config";
 import type { ApiResponse } from "../models/api.model";
 import type {
   MembersApiErrorBody,
+  RemoveMemberResult,
   UpdateMemberRolePayload,
   WorkspaceMember,
 } from "../models/member.model";
@@ -38,8 +39,12 @@ export async function updateMemberRole(
 export async function removeMember(
   workspaceId: string,
   userId: string,
-): Promise<void> {
-  await axiosInstance.delete(`/workspaces/${workspaceId}/members/${userId}`);
+): Promise<RemoveMemberResult> {
+  const response = await axiosInstance.delete<ApiResponse<RemoveMemberResult>>(
+    `/workspaces/${workspaceId}/members/${userId}`,
+  );
+
+  return response.data.data;
 }
 
 // ==========================================

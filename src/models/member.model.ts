@@ -38,3 +38,12 @@ export interface MembersApiErrorBody {
     assigned_tasks_count?: number;
   };
 }
+
+// Returned by DELETE /workspaces/:id/members/:userId
+export interface RemoveMemberResult {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  role: WorkspaceRole;
+  unassigned_tasks_count: number;
+}
